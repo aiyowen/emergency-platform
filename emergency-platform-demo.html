@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧化应急管理平台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #0a1628; color: #fff; overflow: hidden; }
+        .container { display: grid; grid-template-columns: 280px 1fr 320px; grid-template-rows: 60px 1fr; height: 100vh; gap: 0; }
+        
+        .header { grid-column: 1 / -1; background: linear-gradient(90deg, #1e3a5f 0%, #2d5a7b 100%); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); z-index: 100; }
+        .header h1 { font-size: 24px; font-weight: bold; background: linear-gradient(90deg, #00d4ff, #00ff88); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .header-info { display: flex; align-items: center; gap: 20px; }
+        .header-info span { color: #a0c4e8; font-size: 14px; }
+        .alert-badge { background: #ff4757; color: white; padding: 5px 15px; border-radius: 20px; font-size: 12px; animation: pulse 2s infinite; cursor: pointer; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        
+        .sidebar { background: #0f2744; padding: 20px 0; overflow-y: auto; }
+        .nav-item { padding: 15px 25px; cursor: pointer; transition: all 0.3s; border-left: 3px solid transparent; display: flex; align-items: center; gap: 10px; }
+        .nav-item:hover { background: rgba(0, 212, 255, 0.1); border-left-color: #00d4ff; }
+        .nav-item.active { background: linear-gradient(90deg, rgba(0, 212, 255, 0.2) 0%, transparent 100%); color: #00d4ff; border-left-color: #00d4ff; }
+        
+        .main-content { background: #0a1628; padding: 20px; overflow-y: auto; position: relative; }
+        .content-page { display: none; height: 100%; }
+        .content-page.active { display: block; }
+        .page-title { font-size: 24px; font-weight: bold; margin-bottom: 20px; color: #00d4ff; display: flex; align-items: center; gap: 10px; }
+        
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        .data-card { background: linear-gradient(135deg, #1a3a5f 0%, #0f2744 100%); padding: 20px; border-radius: 10px; border: 1px solid #2d5a7b; transition: all 0.3s; }
+        .data-card:hover { transform: translateY(-5px); box-shadow: 0 10px 30px rgba(0, 212, 255, 0.2); }
+        .data-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .data-card-title { font-size: 16px; color: #a0c4e8; }
+        .data-card-value { font-size: 32px; font-weight: bold; color: #00d4ff; margin: 10px 0; }
+        .data-card-unit { font-size: 14px; color: #5a7a9a; }
+        
+        .status-indicator { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+        .status-normal { background: #00ff88; box-shadow: 0 0 10px rgba(0, 255, 136, 0.5); }
+        .status-warning { background: #ffa502; box-shadow: 0 0 10px rgba(255, 165, 2, 0.5); }
+        .status-danger { background: #ff4757; box-shadow: 0 0 10px rgba(255, 71, 87, 0.5); }
+        
+        .map-container { width: 100%; height: calc(100vh - 140px); background: #1a2a3a; border-radius: 10px; position: relative; overflow: hidden; border: 2px solid #2d5a7b; }
+        .map-marker { position: absolute; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; animation: markerPulse 2s infinite; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; z-index: 10; }
+        .marker-emergency { background: #00ff88; box-shadow: 0 0 25px rgba(0, 255, 136, 0.6); }
+        .marker-risk { background: #ff6b6b; box-shadow: 0 0 25px rgba(255, 107, 107, 0.6); }
+        .marker-monitor { background: #4ecdc4; box-shadow: 0 0 25px rgba(78, 205, 196, 0.6); }
+        .marker-valve { background: #ffa502; box-shadow: 0 0 25px rgba(255, 165, 2, 0.6); }
+        @keyframes markerPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        
+        .right-panel { background: #0f2744; padding: 20px; overflow-y: auto; }
+        .panel-section { margin-bottom: 25px; }
+        .panel-title { font-size: 16px; font-weight: bold; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #2d5a7b; display: flex; align-items: center; gap: 10px; }
+        
+        .alert-list { max-height: 300px; overflow-y: auto; }
+        .alert-item { background: rgba(255, 71, 87, 0.1); border-left: 3px solid #ff4757; padding: 12px; margin-bottom: 10px; border-radius: 5px; cursor: pointer; transition: all 0.3s; }
+        .alert-item:hover { background: rgba(255, 71, 87, 0.2); }
+        .alert-item.warning { background: rgba(255, 165, 2, 0.1); border-left-color: #ffa502; }
+        .alert-item.warning:hover { background: rgba(255, 165, 2, 0.2); }
+        .alert-item.info { background: rgba(0, 212, 255, 0.1); border-left-color: #00d4ff; }
+        .alert-item.info:hover { background: rgba(0, 212, 255, 0.2); }
+        .alert-time { font-size: 12px; color: #5a7a9a; margin-bottom: 5px; }
+        .alert-content { font-size: 14px; line-height: 1.5; }
+        
+        .control-btn { width: 100%; padding: 12px; background: linear-gradient(90deg, #00d4ff 0%, #00ff88 100%); border: none; border-radius: 8px; color: #0a1628; font-weight: bold; cursor: pointer; transition: all 0.3s; margin-bottom: 10px; font-size: 14px; }
+        .control-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0, 212, 255, 0.3); }
+        .control-btn.danger { background: linear-gradient(90deg, #ff4757 0%, #ff6b6b 100%); }
+        .control-btn.warning { background: linear-gradient(90deg, #ffa502 0%, #ffcc00 100%); }
+        
+        .valve-control { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .valve-btn { padding: 10px; background: #1a3a5f; border: 1px solid #2d5a7b; border-radius: 5px; color: #a0c4e8; cursor: pointer; transition: all 0.3s; font-size: 12px; }
+        .valve-btn:hover { background: #2d5a7b; color: #00d4ff; }
+        .valve-btn.active { background: #00d4ff; color: #0a1628; border-color: #00d4ff; }
+        
+        .material-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(26, 58, 95, 0.5); border-radius: 5px; margin-bottom: 8px; transition: all 0.3s; }
+        .material-item:hover { background: rgba(26, 58, 95, 0.8); }
+        .material-name { font-size: 14px; }
+        .material-quantity { font-size: 14px; color: #00d4ff; font-weight: bold; }
+        
+        .chart-container { width: 100%; height: 200px; background: rgba(26, 58, 95, 0.3); border-radius: 8px; margin-top: 15px; display: flex; align-items: flex-end; justify-content: space-around; padding: 20px 10px; }
+        .chart-bar { width: 30px; background: linear-gradient(180deg, #00d4ff 0%, #00ff88 100%); border-radius: 3px 3px 0 0; transition: height 0.5s; position: relative; }
+        .chart-bar::after { content: attr(data-value); position: absolute; top: -25px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #a0c4e8; }
+        
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .data-table th, .data-table td { padding: 12px; text-align: left; border-bottom: 1px solid #2d5a7b; }
+        .data-table th { background: #1a3a5f; color: #00d4ff; font-weight: bold; }
+        .data-table tr:hover { background: rgba(0, 212, 255, 0.1); }
+        
+        .tag { display: inline-block; padding: 4px 12px; border-radius: 15px; font-size: 12px; margin-right: 5px; }
+        .tag-success { background: rgba(0, 255, 136, 0.2); color: #00ff88; }
+        .tag-warning { background: rgba(255, 165, 2, 0.2); color: #ffa502; }
+        .tag-danger { background: rgba(255, 71, 87, 0.2); color: #ff4757; }
+        .tag-info { background: rgba(0, 212, 255, 0.2); color: #00d4ff; }
+        
+        .progress-bar { width: 100%; height: 8px; background: #1a3a5f; border-radius: 4px; overflow: hidden; margin-top: 10px; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #00d4ff 0%, #00ff88 100%); transition: width 0.5s; }
+        
+        .stat-card { background: linear-gradient(135deg, #1a3a5f 0%, #0f2744 100%); padding: 20px; border-radius: 10px; border: 1px solid #2d5a7b; text-align: center; }
+        .stat-icon { font-size: 40px; margin-bottom: 10px; }
+        .stat-value { font-size: 36px; font-weight: bold; color: #00d4ff; margin: 10px 0; }
+        .stat-label { font-size: 14px; color: #5a7a9a; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-label { display: block; margin-bottom: 5px; color: #a0c4e8; font-size: 14px; }
+        .form-input { width: 100%; padding: 10px; background: #1a3a5f; border: 1px solid #2d5a7b; border-radius: 5px; color: #fff; font-size: 14px; }
+        .form-input:focus { outline: none; border-color: #00d4ff; }
+        .form-select { width: 100%; padding: 10px; background: #1a3a5f; border: 1px solid #2d5a7b; border-radius: 5px; color: #fff; font-size: 14px; }
+        
+        .legend { display: flex; gap: 20px; margin-top: 15px; padding: 10px; background: rgba(26, 58, 95, 0.3); border-radius: 5px; }
+        .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+        .legend-color { width: 16px; height: 16px; border-radius: 50%; }
+        
+        .timeline { position: relative; padding-left: 30px; }
+        .timeline-item { position: relative; padding-bottom: 20px; }
+        .timeline-item::before { content: ''; position: absolute; left: -25px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: #00d4ff; }
+        .timeline-item::after { content: ''; position: absolute; left: -20px; top: 17px; width: 2px; height: calc(100% - 12px); background: #2d5a7b; }
+        .timeline-item:last-child::after { display: none; }
+        .timeline-time { font-size: 12px; color: #5a7a9a; margin-bottom: 5px; }
+        .timeline-content { font-size: 14px; }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0a1628; }
+        ::-webkit-scrollbar-thumb { background: #2d5a7b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3d6a8b; }
+        
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.8); z-index: 1000; justify-content: center; align-items: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: #0f2744; padding: 30px; border-radius: 15px; max-width: 700px; width: 90%; max-height: 80vh; overflow-y: auto; border: 2px solid #2d5a7b; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-title { font-size: 20px; font-weight: bold; color: #00d4ff; }
+        .modal-close { background: none; border: none; color: #5a7a9a; font-size: 24px; cursor: pointer; }
+        .modal-body { margin-bottom: 20px; }
+        .modal-footer { display: flex; gap: 10px; justify-content: flex-end; }
+        
+        @media (max-width: 1400px) { .container { grid-template-columns: 250px 1fr 280px; } }
+        @media (max-width: 1200px) { .container { grid-template-columns: 1fr; grid-template-rows: 60px auto auto auto; } .sidebar { display: none; } .right-panel { grid-row: 3; } }
+        
+        .login-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #0a1628 0%, #1a3a5f 100%); display: flex; justify-content: center; align-items: center; z-index: 2000; }
+        .login-container.hidden { display: none; }
+        .login-box { background: linear-gradient(135deg, #0f2744 0%, #1a3a5f 100%); padding: 40px; border-radius: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); border: 1px solid #2d5a7b; width: 400px; max-width: 90%; }
+        .login-logo { text-align: center; margin-bottom: 30px; }
+        .login-logo-icon { font-size: 60px; margin-bottom: 10px; }
+        .login-logo h2 { font-size: 24px; background: linear-gradient(90deg, #00d4ff, #00ff88); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .login-logo p { color: #5a7a9a; font-size: 14px; margin-top: 5px; }
+        .login-form { margin-top: 20px; }
+        .login-input-group { margin-bottom: 20px; }
+        .login-input-group label { display: block; color: #a0c4e8; margin-bottom: 8px; font-size: 14px; }
+        .login-input-group input { width: 100%; padding: 12px 15px; background: #0a1628; border: 1px solid #2d5a7b; border-radius: 8px; color: #fff; font-size: 14px; transition: all 0.3s; }
+        .login-input-group input:focus { outline: none; border-color: #00d4ff; box-shadow: 0 0 10px rgba(0, 212, 255, 0.3); }
+        .login-input-group input::placeholder { color: #5a7a9a; }
+        .login-btn { width: 100%; padding: 14px; background: linear-gradient(90deg, #00d4ff 0%, #00ff88 100%); border: none; border-radius: 8px; color: #0a1628; font-size: 16px; font-weight: bold; cursor: pointer; transition: all 0.3s; margin-top: 10px; }
+        .login-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(0, 212, 255, 0.4); }
+        .login-btn:active { transform: translateY(0); }
+        .login-error { color: #ff4757; font-size: 12px; margin-top: 10px; text-align: center; display: none; }
+        .login-footer { text-align: center; margin-top: 20px; color: #5a7a9a; font-size: 12px; }
+        
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        .user-avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #00d4ff 0%, #00ff88 100%); display: flex; align-items: center; justify-content: center; font-weight: bold; color: #0a1628; font-size: 14px; }
+        .user-details { display: flex; flex-direction: column; }
+        .user-name { color: #fff; font-size: 14px; font-weight: bold; }
+        .user-role { color: #5a7a9a; font-size: 12px; }
+        .logout-btn { background: rgba(255, 71, 87, 0.2); border: 1px solid #ff4757; color: #ff4757; padding: 6px 12px; border-radius: 5px; cursor: pointer; font-size: 12px; transition: all 0.3s; }
+        .logout-btn:hover { background: #ff4757; color: #fff; }
+        
+        .permission-denied { background: rgba(255, 71, 87, 0.1); border: 1px solid #ff4757; padding: 20px; border-radius: 10px; text-align: center; color: #ff4757; }
+        .permission-denied-icon { font-size: 48px; margin-bottom: 15px; }
+        .permission-denied h3 { margin-bottom: 10px; }
+        .permission-denied p { color: #a0c4e8; font-size: 14px; }
+        
+        .nav-item.disabled { opacity: 0.5; cursor: not-allowed; }
+        .nav-item.disabled:hover { background: transparent; border-left-color: transparent; }
+    </style>
+</head>
+<body>
+    <div class="login-container" id="loginContainer">
+        <div class="login-box">
+            <div class="login-logo">
+                <div class="login-logo-icon">🌊</div>
+                <h2>智慧化应急管理平台</h2>
+                <p>XX工业园区应急管理系统</p>
+            </div>
+            <form class="login-form" onsubmit="handleLogin(event)">
+                <div class="login-input-group">
+                    <label>用户名</label>
+                    <input type="text" id="loginUsername" placeholder="请输入用户名" required>
+                </div>
+                <div class="login-input-group">
+                    <label>密码</label>
+                    <input type="password" id="loginPassword" placeholder="请输入密码" required>
+                </div>
+                <div class="login-error" id="loginError">用户名或密码错误</div>
+                <button type="submit" class="login-btn">登 录</button>
+            </form>
+            <div class="login-footer">
+                <p>测试账号：admin / admin123 (管理员)</p>
+                <p>operator / op123 (操作员) | viewer / view123 (查看员)</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="container" id="mainContainer" style="display: none;">
+        <div class="header">
+            <h1>🌊 智慧化应急管理平台</h1>
+            <div class="header-info">
+                <span>📍 XX工业园区</span>
+                <span>🕐 <span id="currentTime">2025-01-15 14:30:00</span></span>
+                <span>🌡️ 晴 18°C</span>
+                <div class="alert-badge" onclick="showAlertModal()">3 条预警</div>
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">AD</div>
+                    <div class="user-details">
+                        <span class="user-name" id="userName">管理员</span>
+                        <span class="user-role" id="userRole">系统管理员</span>
+                    </div>
+                    <button class="logout-btn" onclick="handleLogout()">退出登录</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="nav-item active" data-page="overview" onclick="switchPage('overview')"><span>📊</span><span>总览概览</span></div>
+            <div class="nav-item" data-page="map" onclick="switchPage('map')"><span>🗺️</span><span>一园一策一图</span></div>
+            <div class="nav-item" data-page="monitor" onclick="switchPage('monitor')"><span>📡</span><span>实时监测</span></div>
+            <div class="nav-item" data-page="valve" onclick="switchPage('valve')"><span>🔧</span><span>闸阀控制</span></div>
+            <div class="nav-item" data-page="alert" onclick="switchPage('alert')"><span>⚠️</span><span>智能预警</span></div>
+            <div class="nav-item" data-page="emergency" onclick="switchPage('emergency')"><span>🚨</span><span>应急指挥</span></div>
+            <div class="nav-item" data-page="material" onclick="switchPage('material')"><span>📦</span><span>物资管理</span></div>
+            <div class="nav-item" data-page="report" onclick="switchPage('report')"><span>📈</span><span>统计报表</span></div>
+            <div class="nav-item" data-page="settings" onclick="switchPage('settings')"><span>⚙️</span><span>系统设置</span></div>
+        </div>
+
+        <div class="main-content">
+            <!-- 总览概览 -->
+            <div class="content-page active" id="page-overview">
+                <div class="page-title"><span>📊</span><span>总览概览</span></div>
+                <div class="card-grid">
+                    <div class="stat-card"><div class="stat-icon">🏭</div><div class="stat-value">28</div><div class="stat-label">园区企业总数</div></div>
+                    <div class="stat-card"><div class="stat-icon">⚠️</div><div class="stat-value">3</div><div class="stat-label">活跃预警</div></div>
+                    <div class="stat-card"><div class="stat-icon">🔧</div><div class="stat-value">15</div><div class="stat-label">在线闸阀</div></div>
+                    <div class="stat-card"><div class="stat-icon">📡</div><div class="stat-value">42</div><div class="stat-label">监测点位</div></div>
+                </div>
+                <div class="card-grid">
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">水质达标率</span><span class="status-indicator status-normal"></span></div><div class="data-card-value">96.5%</div><div class="progress-bar"><div class="progress-fill" style="width: 96.5%"></div></div></div>
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">应急响应时间</span><span class="status-indicator status-normal"></span></div><div class="data-card-value">8.5<span class="data-card-unit">分钟</span></div><div style="color: #5a7a9a; font-size: 12px; margin-top: 5px;">目标: ≤15分钟</div></div>
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">设备在线率</span><span class="status-indicator status-normal"></span></div><div class="data-card-value">98.2%</div><div class="progress-bar"><div class="progress-fill" style="width: 98.2%"></div></div></div>
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">物资完好率</span><span class="status-indicator status-normal"></span></div><div class="data-card-value">100%</div><div class="progress-bar"><div class="progress-fill" style="width: 100%"></div></div></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-card-header"><span class="data-card-title">最近事件</span></div>
+                    <table class="data-table">
+                        <thead><tr><th>时间</th><th>事件类型</th><th>位置</th><th>状态</th><th>操作</th></tr></thead>
+                        <tbody>
+                            <tr><td>2025-01-15 14:25</td><td><span class="tag tag-warning">水质预警</span></td><td>企业A排放口</td><td><span class="tag tag-warning">处理中</span></td><td><button class="control-btn" style="padding: 5px 15px; width: auto;" onclick="showEventDetail()">查看</button></td></tr>
+                            <tr><td>2025-01-15 13:10</td><td><span class="tag tag-info">设备维护</span></td><td>监测站#3</td><td><span class="tag tag-success">已完成</span></td><td><button class="control-btn" style="padding: 5px 15px; width: auto;">查看</button></td></tr>
+                            <tr><td>2025-01-15 10:30</td><td><span class="tag tag-danger">应急响应</span></td><td>企业B储罐区</td><td><span class="tag tag-success">已结束</span></td><td><button class="control-btn" style="padding: 5px 15px; width: auto;">查看</button></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 一园一策一图 -->
+            <div class="content-page" id="page-map">
+                <div class="page-title"><span>🗺️</span><span>一园一策一图</span></div>
+                <div class="map-container">
+                    <svg viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: 100%; background: linear-gradient(135deg, #1a2a3a 0%, #0f1f2f 100%);">
+                        <!-- 背景网格 -->
+                        <defs>
+                            <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+                                <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#2a3a4a" stroke-width="0.5"/>
+                            </pattern>
+                        </defs>
+                        <rect width="100%" height="100%" fill="url(#grid)"/>
+                        
+                        <!-- 水系 - 河流 -->
+                        <path d="M 0 350 Q 200 320 400 360 T 800 340 T 1000 360" fill="none" stroke="#1e90ff" stroke-width="8" opacity="0.6"/>
+                        <path d="M 0 360 Q 200 330 400 370 T 800 350 T 1000 370" fill="none" stroke="#1e90ff" stroke-width="6" opacity="0.4"/>
+                        <text x="500" y="330" fill="#1e90ff" font-size="14" font-weight="bold" text-anchor="middle">五七长渠</text>
+                        
+                        <!-- 水系 - 渠道 -->
+                        <path d="M 300 350 L 300 200" stroke="#1e90ff" stroke-width="4" opacity="0.5"/>
+                        <path d="M 600 350 L 600 500" stroke="#1e90ff" stroke-width="4" opacity="0.5"/>
+                        <path d="M 750 350 L 750 150" stroke="#1e90ff" stroke-width="4" opacity="0.5"/>
+                        
+                        <!-- 主干道 - 横向 -->
+                        <rect x="0" y="170" width="1000" height="20" fill="#3a4a5a" opacity="0.8"/>
+                        <line x1="0" y1="180" x2="1000" y2="180" stroke="#ffa502" stroke-width="2" stroke-dasharray="20,10"/>
+                        <text x="500" y="165" fill="#ffa502" font-size="12" text-anchor="middle">园区主干道A</text>
+                        
+                        <rect x="0" y="480" width="1000" height="20" fill="#3a4a5a" opacity="0.8"/>
+                        <line x1="0" y1="490" x2="1000" y2="490" stroke="#ffa502" stroke-width="2" stroke-dasharray="20,10"/>
+                        <text x="500" y="475" fill="#ffa502" font-size="12" text-anchor="middle">园区主干道B</text>
+                        
+                        <!-- 主干道 - 纵向 -->
+                        <rect x="150" y="0" width="20" height="700" fill="#3a4a5a" opacity="0.8"/>
+                        <line x1="160" y1="0" x2="160" y2="700" stroke="#ffa502" stroke-width="2" stroke-dasharray="20,10"/>
+                        <text x="175" y="350" fill="#ffa502" font-size="12" transform="rotate(90, 175, 350)">园区主干道C</text>
+                        
+                        <rect x="850" y="0" width="20" height="700" fill="#3a4a5a" opacity="0.8"/>
+                        <line x1="860" y1="0" x2="860" y2="700" stroke="#ffa502" stroke-width="2" stroke-dasharray="20,10"/>
+                        <text x="875" y="350" fill="#ffa502" font-size="12" transform="rotate(90, 875, 350)">园区主干道D</text>
+                        
+                        <!-- 企业区域 -->
+                        <!-- 企业A - 化工企业 -->
+                        <rect x="200" y="50" width="150" height="100" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="275" y="90" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业A</text>
+                        <text x="275" y="110" fill="#5a7a9a" font-size="10" text-anchor="middle">化工企业</text>
+                        <circle cx="320" cy="130" r="8" fill="#ff6b6b" class="risk-point"/>
+                        
+                        <!-- 企业B - 制药企业 -->
+                        <rect x="400" y="50" width="180" height="100" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="490" y="90" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业B</text>
+                        <text x="490" y="110" fill="#5a7a9a" font-size="10" text-anchor="middle">制药企业</text>
+                        <circle cx="550" cy="130" r="8" fill="#ff6b6b" class="risk-point"/>
+                        
+                        <!-- 企业C - 机械制造 -->
+                        <rect x="620" y="50" width="150" height="100" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="695" y="90" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业C</text>
+                        <text x="695" y="110" fill="#5a7a9a" font-size="10" text-anchor="middle">机械制造</text>
+                        
+                        <!-- 企业D - 电子科技 -->
+                        <rect x="200" y="200" width="120" height="80" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="260" y="235" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业D</text>
+                        <text x="260" y="255" fill="#5a7a9a" font-size="10" text-anchor="middle">电子科技</text>
+                        
+                        <!-- 企业E - 食品加工 -->
+                        <rect x="350" y="200" width="120" height="80" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="410" y="235" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业E</text>
+                        <text x="410" y="255" fill="#5a7a9a" font-size="10" text-anchor="middle">食品加工</text>
+                        
+                        <!-- 企业F - 纺织印染 -->
+                        <rect x="500" y="200" width="120" height="80" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="560" y="235" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业F</text>
+                        <text x="560" y="255" fill="#5a7a9a" font-size="10" text-anchor="middle">纺织印染</text>
+                        <circle cx="590" cy="260" r="8" fill="#ff6b6b" class="risk-point"/>
+                        
+                        <!-- 企业G - 造纸企业 -->
+                        <rect x="650" y="200" width="120" height="80" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="710" y="235" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业G</text>
+                        <text x="710" y="255" fill="#5a7a9a" font-size="10" text-anchor="middle">造纸企业</text>
+                        <circle cx="740" cy="260" r="8" fill="#ff6b6b" class="risk-point"/>
+                        
+                        <!-- 企业H - 仓储物流 -->
+                        <rect x="200" y="400" width="150" height="60" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="275" y="430" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业H</text>
+                        <text x="275" y="445" fill="#5a7a9a" font-size="10" text-anchor="middle">仓储物流</text>
+                        
+                        <!-- 企业I - 新材料 -->
+                        <rect x="400" y="400" width="150" height="60" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="475" y="430" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业I</text>
+                        <text x="475" y="445" fill="#5a7a9a" font-size="10" text-anchor="middle">新材料</text>
+                        
+                        <!-- 企业J - 生物医药 -->
+                        <rect x="600" y="400" width="150" height="60" fill="#2d3a4a" stroke="#4a5a6a" stroke-width="2" rx="5"/>
+                        <text x="675" y="430" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">企业J</text>
+                        <text x="675" y="445" fill="#5a7a9a" font-size="10" text-anchor="middle">生物医药</text>
+                        <circle cx="720" cy="440" r="8" fill="#ff6b6b" class="risk-point"/>
+                        
+                        <!-- 应急设施 -->
+                        <!-- 事故应急池A -->
+                        <rect x="50" y="250" width="80" height="50" fill="#00ff88" opacity="0.3" stroke="#00ff88" stroke-width="2" rx="5"/>
+                        <text x="90" y="275" fill="#00ff88" font-size="12" font-weight="bold" text-anchor="middle">应急池A</text>
+                        <text x="90" y="290" fill="#00ff88" font-size="10" text-anchor="middle">容量:5000m³</text>
+                        
+                        <!-- 初期雨水池B -->
+                        <rect x="50" y="400" width="80" height="50" fill="#00ff88" opacity="0.3" stroke="#00ff88" stroke-width="2" rx="5"/>
+                        <text x="90" y="425" fill="#00ff88" font-size="12" font-weight="bold" text-anchor="middle">雨水池B</text>
+                        <text x="90" y="440" fill="#00ff88" font-size="10" text-anchor="middle">容量:3000m³</text>
+                        
+                        <!-- 应急物资库 -->
+                        <rect x="800" y="50" width="80" height="50" fill="#00ff88" opacity="0.3" stroke="#00ff88" stroke-width="2" rx="5"/>
+                        <text x="840" y="75" fill="#00ff88" font-size="12" font-weight="bold" text-anchor="middle">物资库A</text>
+                        <text x="840" y="90" fill="#00ff88" font-size="10" text-anchor="middle">应急物资</text>
+                        
+                        <!-- 应急物资库B -->
+                        <rect x="800" y="200" width="80" height="50" fill="#00ff88" opacity="0.3" stroke="#00ff88" stroke-width="2" rx="5"/>
+                        <text x="840" y="225" fill="#00ff88" font-size="12" font-weight="bold" text-anchor="middle">物资库B</text>
+                        <text x="840" y="240" fill="#00ff88" font-size="10" text-anchor="middle">应急装备</text>
+                        
+                        <!-- 监测点位 -->
+                        <!-- 水质监测点 -->
+                        <circle cx="300" cy="360" r="12" fill="#4ecdc4" opacity="0.8" stroke="#fff" stroke-width="2"/>
+                        <text x="300" y="385" fill="#4ecdc4" font-size="10" text-anchor="middle">监测点1</text>
+                        
+                        <circle cx="600" cy="360" r="12" fill="#4ecdc4" opacity="0.8" stroke="#fff" stroke-width="2"/>
+                        <text x="600" y="385" fill="#4ecdc4" font-size="10" text-anchor="middle">监测点2</text>
+                        
+                        <circle cx="750" cy="360" r="12" fill="#4ecdc4" opacity="0.8" stroke="#fff" stroke-width="2"/>
+                        <text x="750" y="385" fill="#4ecdc4" font-size="10" text-anchor="middle">监测点3</text>
+                        
+                        <!-- 排放口监测 -->
+                        <circle cx="320" cy="130" r="10" fill="#ffa502" opacity="0.8" stroke="#fff" stroke-width="2"/>
+                        <text x="320" y="150" fill="#ffa502" font-size="9" text-anchor="middle">排放口</text>
+                        
+                        <circle cx="550" cy="130" r="10" fill="#ffa502" opacity="0.8" stroke="#fff" stroke-width="2"/>
+                        <text x="550" y="150" fill="#ffa502" font-size="9" text-anchor="middle">排放口</text>
+                        
+                        <circle cx="590" cy="260" r="10" fill="#ffa502" opacity="0.8" stroke="#fff" stroke-width="2"/>
+                        <text x="590" y="280" fill="#ffa502" font-size="9" text-anchor="middle">排放口</text>
+                        
+                        <!-- 闸阀位置 -->
+                        <rect x="285" y="355" width="30" height="10" fill="#ff6b6b" stroke="#fff" stroke-width="1"/>
+                        <text x="300" y="350" fill="#ff6b6b" font-size="9" text-anchor="middle">闸阀1</text>
+                        
+                        <rect x="585" y="355" width="30" height="10" fill="#ff6b6b" stroke="#fff" stroke-width="1"/>
+                        <text x="600" y="350" fill="#ff6b6b" font-size="9" text-anchor="middle">闸阀2</text>
+                        
+                        <rect x="735" y="355" width="30" height="10" fill="#ff6b6b" stroke="#fff" stroke-width="1"/>
+                        <text x="750" y="350" fill="#ff6b6b" font-size="9" text-anchor="middle">闸阀3</text>
+                        
+                        <!-- 绿化区域 -->
+                        <ellipse cx="50" cy="550" rx="40" ry="30" fill="#228b22" opacity="0.3"/>
+                        <ellipse cx="150" cy="600" rx="50" ry="40" fill="#228b22" opacity="0.3"/>
+                        <ellipse cx="900" cy="550" rx="60" ry="50" fill="#228b22" opacity="0.3"/>
+                        <ellipse cx="800" cy="620" rx="45" ry="35" fill="#228b22" opacity="0.3"/>
+                        
+                        <!-- 办公区 -->
+                        <rect x="700" y="500" width="180" height="80" fill="#3a4a5a" stroke="#5a6a7a" stroke-width="2" rx="5"/>
+                        <text x="790" y="535" fill="#a0c4e8" font-size="14" font-weight="bold" text-anchor="middle">园区管理中心</text>
+                        <text x="790" y="555" fill="#5a7a9a" font-size="10" text-anchor="middle">应急指挥中心</text>
+                        
+                        <!-- 污水处理厂 -->
+                        <rect x="50" y="550" width="120" height="80" fill="#4a5a6a" stroke="#6a7a8a" stroke-width="2" rx="5"/>
+                        <text x="110" y="585" fill="#a0c4e8" font-size="12" font-weight="bold" text-anchor="middle">污水处理厂</text>
+                        <text x="110" y="605" fill="#5a7a9a" font-size="10" text-anchor="middle">日处理:5万吨</text>
+                        
+                        <!-- 危化品储罐区 -->
+                        <rect x="250" y="550" width="100" height="80" fill="#ff4757" opacity="0.2" stroke="#ff4757" stroke-width="2" rx="5"/>
+                        <circle cx="280" cy="580" r="15" fill="#ff6b6b" opacity="0.6"/>
+                        <circle cx="320" cy="580" r="15" fill="#ff6b6b" opacity="0.6"/>
+                        <text x="300" y="615" fill="#ff4757" font-size="10" font-weight="bold" text-anchor="middle">危化品储罐区</text>
+                        
+                        <!-- 指北针 -->
+                        <g transform="translate(950, 50)">
+                            <circle cx="0" cy="0" r="20" fill="none" stroke="#5a7a9a" stroke-width="1"/>
+                            <path d="M 0 -15 L 5 5 L 0 0 L -5 5 Z" fill="#ffa502"/>
+                            <text x="0" y="-25" fill="#ffa502" font-size="12" font-weight="bold" text-anchor="middle">N</text>
+                        </g>
+                        
+                        <!-- 比例尺 -->
+                        <g transform="translate(50, 680)">
+                            <line x1="0" y1="0" x2="100" y2="0" stroke="#5a7a9a" stroke-width="2"/>
+                            <line x1="0" y1="-5" x2="0" y2="5" stroke="#5a7a9a" stroke-width="2"/>
+                            <line x1="50" y1="-5" x2="50" y2="5" stroke="#5a7a9a" stroke-width="2"/>
+                            <line x1="100" y1="-5" x2="100" y2="5" stroke="#5a7a9a" stroke-width="2"/>
+                            <text x="0" y="15" fill="#5a7a9a" font-size="10" text-anchor="middle">0</text>
+                            <text x="50" y="15" fill="#5a7a9a" font-size="10" text-anchor="middle">250m</text>
+                            <text x="100" y="15" fill="#5a7a9a" font-size="10" text-anchor="middle">500m</text>
+                        </g>
+                        
+                        <!-- 地图标题 -->
+                        <text x="500" y="30" fill="#00d4ff" font-size="18" font-weight="bold" text-anchor="middle">XX工业园区水环境应急管理"一张图"</text>
+                    </svg>
+                    
+                    <!-- 地图标记点（覆盖在SVG上） -->
+                    <div class="map-marker marker-emergency" style="top: 42%; left: 9%;" title="事故应急池A" onclick="showMarkerDetail('事故应急池A', '应急设施', '容量:5000m³', '液位:2.8m')">应</div>
+                    <div class="map-marker marker-emergency" style="top: 62%; left: 9%;" title="初期雨水池B" onclick="showMarkerDetail('初期雨水池B', '应急设施', '容量:3000m³', '液位:1.5m')">雨</div>
+                    <div class="map-marker marker-risk" style="top: 82%; left: 30%;" title="危化品储罐区" onclick="showMarkerDetail('危化品储罐区', '风险源', '储罐数量:6个', '主要物质:甲苯、甲醇')">危</div>
+                    <div class="map-marker marker-monitor" style="top: 52%; left: 30%;" title="水质监测点1" onclick="showMarkerDetail('水质监测点1', '监测点', 'pH:7.2', 'COD:185mg/L')">监</div>
+                    <div class="map-marker marker-monitor" style="top: 52%; left: 60%;" title="水质监测点2" onclick="showMarkerDetail('水质监测点2', '监测点', 'pH:7.5', 'COD:120mg/L')">监</div>
+                    <div class="map-marker marker-monitor" style="top: 52%; left: 75%;" title="水质监测点3" onclick="showMarkerDetail('水质监测点3', '监测点', 'pH:7.3', 'COD:95mg/L')">监</div>
+                    <div class="map-marker marker-valve" style="top: 51%; left: 29%;" title="排放口闸阀#001" onclick="showMarkerDetail('排放口闸阀#001', '闸阀', '状态:开启', '开度:80%')">阀</div>
+                    <div class="map-marker marker-valve" style="top: 51%; left: 59%;" title="排放口闸阀#002" onclick="showMarkerDetail('排放口闸阀#002', '闸阀', '状态:关闭', '开度:0%')">阀</div>
+                    <div class="map-marker marker-valve" style="top: 51%; left: 74%;" title="排放口闸阀#003" onclick="showMarkerDetail('排放口闸阀#003', '闸阀', '状态:开启', '开度:60%')">阀</div>
+                </div>
+                <div class="legend">
+                    <div class="legend-item"><div class="legend-color" style="background: #00ff88;"></div><span>应急设施</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background: #ff6b6b;"></div><span>风险源</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background: #4ecdc4;"></div><span>监测点</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background: #ffa502;"></div><span>闸阀</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background: #1e90ff;"></div><span>水系</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background: #3a4a5a;"></div><span>道路</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background: #2d3a4a;"></div><span>企业</span></div>
+                </div>
+            </div>
+
+            <!-- 实时监测 -->
+            <div class="content-page" id="page-monitor">
+                <div class="page-title"><span>📡</span><span>实时监测</span></div>
+                <div class="card-grid">
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">pH值</span><span class="status-indicator status-normal"></span></div><div class="data-card-value" id="phValue">7.2</div><div class="data-card-unit">标准: 6-9</div><div class="chart-container" style="height: 100px;"><div class="chart-bar" style="height: 72%;" data-value="7.2"></div><div class="chart-bar" style="height: 75%;" data-value="7.5"></div><div class="chart-bar" style="height: 70%;" data-value="7.0"></div><div class="chart-bar" style="height: 73%;" data-value="7.3"></div><div class="chart-bar" style="height: 72%;" data-value="7.2"></div></div></div>
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">COD</span><span class="status-indicator status-warning"></span></div><div class="data-card-value" id="codValue">185</div><div class="data-card-unit">mg/L (标准: ≤200)</div><div class="chart-container" style="height: 100px;"><div class="chart-bar" style="height: 85%;" data-value="170"></div><div class="chart-bar" style="height: 88%;" data-value="176"></div><div class="chart-bar" style="height: 90%;" data-value="180"></div><div class="chart-bar" style="height: 92%;" data-value="184"></div><div class="chart-bar" style="height: 92.5%;" data-value="185"></div></div></div>
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">氨氮</span><span class="status-indicator status-normal"></span></div><div class="data-card-value" id="nh3Value">12.5</div><div class="data-card-unit">mg/L (标准: ≤25)</div><div class="chart-container" style="height: 100px;"><div class="chart-bar" style="height: 48%;" data-value="12.0"></div><div class="chart-bar" style="height: 50%;" data-value="12.5"></div><div class="chart-bar" style="height: 46%;" data-value="11.5"></div><div class="chart-bar" style="height: 52%;" data-value="13.0"></div><div class="chart-bar" style="height: 50%;" data-value="12.5"></div></div></div>
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">应急池液位</span><span class="status-indicator status-normal"></span></div><div class="data-card-value" id="levelValue">2.8</div><div class="data-card-unit">m (警戒: 4.0m)</div><div class="progress-bar" style="margin-top: 15px;"><div class="progress-fill" style="width: 70%"></div></div></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-card-header"><span class="data-card-title">监测点位列表</span></div>
+                    <table class="data-table">
+                        <thead><tr><th>点位名称</th><th>类型</th><th>最新数据</th><th>采集时间</th><th>状态</th></tr></thead>
+                        <tbody>
+                            <tr><td>企业A排放口</td><td>水质监测</td><td>pH:7.2, COD:185mg/L</td><td>2025-01-15 14:30</td><td><span class="tag tag-warning">预警</span></td></tr>
+                            <tr><td>五七长渠断面</td><td>水质监测</td><td>pH:7.5, COD:120mg/L</td><td>2025-01-15 14:30</td><td><span class="tag tag-success">正常</span></td></tr>
+                            <tr><td>应急池A</td><td>液位监测</td><td>液位:2.8m</td><td>2025-01-15 14:30</td><td><span class="tag tag-success">正常</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 闸阀控制 -->
+            <div class="content-page" id="page-valve">
+                <div class="page-title"><span>🔧</span><span>闸阀控制</span></div>
+                <div class="card-grid">
+                    <div class="data-card">
+                        <div class="data-card-header"><span class="data-card-title">排放口闸阀 #001</span><span class="status-indicator status-normal"></span></div>
+                        <div style="margin: 15px 0;"><div style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span style="color: #5a7a9a;">当前状态:</span><span style="color: #00ff88; font-weight: bold;">开启</span></div><div style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span style="color: #5a7a9a;">开度值:</span><span style="color: #00d4ff; font-weight: bold;">80%</span></div><div style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span style="color: #5a7a9a;">流量:</span><span style="color: #00d4ff; font-weight: bold;">25.6 m³/h</span></div></div>
+                        <div class="valve-control"><button class="valve-btn active" onclick="controlValve('open', this)">开启</button><button class="valve-btn" onclick="controlValve('close', this)">关闭</button></div>
+                        <div style="margin-top: 15px;"><label class="form-label">开度调节</label><input type="range" class="form-input" style="width: 100%;" min="0" max="100" value="80" oninput="updateValveOpening(this.value)"></div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-card-header"><span class="data-card-title">应急池闸阀 #002</span><span class="status-indicator status-warning"></span></div>
+                        <div style="margin: 15px 0;"><div style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span style="color: #5a7a9a;">当前状态:</span><span style="color: #ffa502; font-weight: bold;">关闭</span></div><div style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span style="color: #5a7a9a;">开度值:</span><span style="color: #00d4ff; font-weight: bold;">0%</span></div><div style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span style="color: #5a7a9a;">流量:</span><span style="color: #00d4ff; font-weight: bold;">0 m³/h</span></div></div>
+                        <div class="valve-control"><button class="valve-btn" onclick="controlValve('open', this)">开启</button><button class="valve-btn active" onclick="controlValve('close', this)">关闭</button></div>
+                        <div style="margin-top: 15px;"><label class="form-label">开度调节</label><input type="range" class="form-input" style="width: 100%;" min="0" max="100" value="0" oninput="updateValveOpening(this.value)"></div>
+                    </div>
+                </div>
+                <div class="data-card">
+                    <div class="data-card-header"><span class="data-card-title">操作记录</span></div>
+                    <table class="data-table">
+                        <thead><tr><th>时间</th><th>闸阀名称</th><th>操作类型</th><th>操作人</th><th>结果</th></tr></thead>
+                        <tbody>
+                            <tr><td>2025-01-15 14:20</td><td>排放口闸阀#001</td><td>开度调节至80%</td><td>张三</td><td><span class="tag tag-success">成功</span></td></tr>
+                            <tr><td>2025-01-15 13:50</td><td>应急池闸阀#002</td><td>关闭</td><td>系统自动</td><td><span class="tag tag-success">成功</span></td></tr>
+                            <tr><td>2025-01-15 10:30</td><td>排放口闸阀#001</td><td>开启</td><td>李四</td><td><span class="tag tag-success">成功</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 智能预警 -->
+            <div class="content-page" id="page-alert">
+                <div class="page-title"><span>⚠️</span><span>智能预警</span></div>
+                <div class="card-grid">
+                    <div class="stat-card"><div class="stat-icon">🔴</div><div class="stat-value">1</div><div class="stat-label">一级预警</div></div>
+                    <div class="stat-card"><div class="stat-icon">🟠</div><div class="stat-value">2</div><div class="stat-label">二级预警</div></div>
+                    <div class="stat-card"><div class="stat-icon">🟡</div><div class="stat-value">3</div><div class="stat-label">三级预警</div></div>
+                    <div class="stat-card"><div class="stat-icon">🔵</div><div class="stat-value">5</div><div class="stat-label">四级预警</div></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-card-header"><span class="data-card-title">预警列表</span></div>
+                    <div class="alert-list" style="max-height: 500px;">
+                        <div class="alert-item" onclick="showAlertDetail()"><div class="alert-time">2025-01-15 14:25:30</div><div class="alert-content"><strong>🔴 一级预警</strong><br>企业A排放口COD浓度严重超标（650mg/L），超出二级阈值（600mg/L）<br><span style="color: #5a7a9a;">位置: 企业A污水排放口 | 类型: 水质污染</span></div></div>
+                        <div class="alert-item warning" onclick="showAlertDetail()"><div class="alert-time">2025-01-15 14:20:15</div><div class="alert-content"><strong>🟠 二级预警</strong><br>企业A排放口COD浓度接近预警阈值（185mg/L）<br><span style="color: #5a7a9a;">位置: 企业A污水排放口 | 类型: 水质污染</span></div></div>
+                        <div class="alert-item warning" onclick="showAlertDetail()"><div class="alert-time">2025-01-15 14:15:00</div><div class="alert-content"><strong>🟠 二级预警</strong><br>气象部门发布暴雨黄色预警，预计未来6小时降雨量将达50mm以上<br><span style="color: #5a7a9a;">位置: 园区全域 | 类型: 气象预警</span></div></div>
+                        <div class="alert-item info" onclick="showAlertDetail()"><div class="alert-time">2025-01-15 13:30:00</div><div class="alert-content"><strong>🔵 四级预警</strong><br>五七长渠水质监测数据更新，各项指标正常<br><span style="color: #5a7a9a;">位置: 五七长渠监测断面 | 类型: 数据更新</span></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 应急指挥 -->
+            <div class="content-page" id="page-emergency">
+                <div class="page-title"><span>🚨</span><span>应急指挥</span></div>
+                <div class="card-grid">
+                    <div class="data-card">
+                        <div class="data-card-header"><span class="data-card-title">应急响应</span></div>
+                        <button class="control-btn danger" onclick="startEmergencyResponse()">🚨 启动应急响应</button>
+                        <button class="control-btn warning" onclick="showEmergencyPlan()">📋 查看应急预案</button>
+                        <button class="control-btn" onclick="showEmergencyResources()">📦 应急资源调度</button>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-card-header"><span class="data-card-title">应急人员</span></div>
+                        <div style="max-height: 200px; overflow-y: auto;">
+                            <div class="material-item"><span>张三 (应急指挥)</span><span class="tag tag-success">在线</span></div>
+                            <div class="material-item"><span>李四 (现场处置)</span><span class="tag tag-success">在线</span></div>
+                            <div class="material-item"><span>王五 (物资保障)</span><span class="tag tag-success">在线</span></div>
+                            <div class="material-item"><span>赵六 (监测分析)</span><span class="tag tag-warning">忙碌</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="data-card">
+                    <div class="data-card-header"><span class="data-card-title">处置流程</span></div>
+                    <div class="timeline">
+                        <div class="timeline-item"><div class="timeline-time">14:25:30</div><div class="timeline-content"><strong>预警触发</strong><br>系统自动检测到COD超标预警</div></div>
+                        <div class="timeline-item"><div class="timeline-time">14:26:00</div><div class="timeline-content"><strong>预警推送</strong><br>已向相关人员推送预警信息</div></div>
+                        <div class="timeline-item"><div class="timeline-time">14:28:00</div><div class="timeline-content"><strong>现场确认</strong><br>应急人员已到达现场确认</div></div>
+                        <div class="timeline-item"><div class="timeline-time">14:30:00</div><div class="timeline-content"><strong>应急处置</strong><br>正在关闭排放口闸阀，启动应急池</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 物资管理 -->
+            <div class="content-page" id="page-material">
+                <div class="page-title"><span>📦</span><span>物资管理</span></div>
+                <div class="card-grid">
+                    <div class="stat-card"><div class="stat-icon">📦</div><div class="stat-value">156</div><div class="stat-label">物资种类</div></div>
+                    <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-value">100%</div><div class="stat-label">完好率</div></div>
+                    <div class="stat-card"><div class="stat-icon">⚠️</div><div class="stat-value">3</div><div class="stat-label">需补充</div></div>
+                    <div class="stat-card"><div class="stat-icon">📋</div><div class="stat-value">12</div><div class="stat-label">本月调配</div></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-card-header"><span class="data-card-title">物资清单</span><button class="control-btn" style="width: auto; padding: 8px 20px;" onclick="showAddMaterialModal()">+ 添加物资</button></div>
+                    <table class="data-table">
+                        <thead><tr><th>物资名称</th><th>规格</th><th>数量</th><th>存放位置</th><th>状态</th><th>操作</th></tr></thead>
+                        <tbody>
+                            <tr><td>吸附棉</td><td>50cm×50cm</td><td>1000片</td><td>应急物资库A</td><td><span class="tag tag-success">充足</span></td><td><button class="control-btn" style="padding: 5px 15px; width: auto;">调配</button></td></tr>
+                            <tr><td>围油栏</td><td>200m/套</td><td>2套</td><td>应急物资库B</td><td><span class="tag tag-success">充足</span></td><td><button class="control-btn" style="padding: 5px 15px; width: auto;">调配</button></td></tr>
+                            <tr><td>应急泵车</td><td>50m³/h</td><td>2台</td><td>应急车库</td><td><span class="tag tag-success">正常</span></td><td><button class="control-btn" style="padding: 5px 15px; width: auto;">调配</button></td></tr>
+                            <tr><td>槽罐车</td><td>10m³</td><td>1台</td><td>应急车库</td><td><span class="tag tag-success">正常</span></td><td><button class="control-btn" style="padding: 5px 15px; width: auto;">调配</button></td></tr>
+                            <tr><td>个人防护装备</td><td>标准套</td><td>20套</td><td>应急物资库A</td><td><span class="tag tag-warning">需补充</span></td><td><button class="control-btn" style="padding: 5px 15px; width: auto;">调配</button></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 统计报表 -->
+            <div class="content-page" id="page-report">
+                <div class="page-title"><span>📈</span><span>统计报表</span></div>
+                <div class="card-grid">
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">水质达标率趋势</span></div><div class="chart-container" style="height: 200px;"><div class="chart-bar" style="height: 95%;" data-value="95%"></div><div class="chart-bar" style="height: 96%;" data-value="96%"></div><div class="chart-bar" style="height: 94%;" data-value="94%"></div><div class="chart-bar" style="height: 97%;" data-value="97%"></div><div class="chart-bar" style="height: 96.5%;" data-value="96.5%"></div><div class="chart-bar" style="height: 98%;" data-value="98%"></div><div class="chart-bar" style="height: 96.5%;" data-value="96.5%"></div></div></div>
+                    <div class="data-card"><div class="data-card-header"><span class="data-card-title">预警事件统计</span></div><div class="chart-container" style="height: 200px;"><div class="chart-bar" style="height: 40%;" data-value="4"></div><div class="chart-bar" style="height: 30%;" data-value="3"></div><div class="chart-bar" style="height: 50%;" data-value="5"></div><div class="chart-bar" style="height: 20%;" data-value="2"></div><div class="chart-bar" style="height: 60%;" data-value="6"></div><div class="chart-bar" style="height: 35%;" data-value="3.5"></div><div class="chart-bar" style="height: 30%;" data-value="3"></div></div></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-card-header"><span class="data-card-title">报表导出</span></div>
+                    <div class="card-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                        <button class="control-btn" onclick="exportReport('daily')">📊 日报表</button>
+                        <button class="control-btn" onclick="exportReport('weekly')">📈 周报表</button>
+                        <button class="control-btn" onclick="exportReport('monthly')">📉 月报表</button>
+                        <button class="control-btn" onclick="exportReport('yearly')">📋 年报表</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 系统设置 -->
+            <div class="content-page" id="page-settings">
+                <div class="page-title"><span>⚙️</span><span>系统设置</span></div>
+                <div class="card-grid">
+                    <div class="data-card">
+                        <div class="data-card-header"><span class="data-card-title">预警阈值设置</span></div>
+                        <div class="form-group"><label class="form-label">pH值范围</label><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"><input type="number" class="form-input" placeholder="最小值" value="6"><input type="number" class="form-input" placeholder="最大值" value="9"></div></div>
+                        <div class="form-group"><label class="form-label">COD阈值 (mg/L)</label><input type="number" class="form-input" value="200"></div>
+                        <div class="form-group"><label class="form-label">氨氮阈值 (mg/L)</label><input type="number" class="form-input" value="25"></div>
+                        <button class="control-btn">保存设置</button>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-card-header"><span class="data-card-title">通知设置</span></div>
+                        <div class="form-group"><label class="form-label">预警通知方式</label><div style="margin-top: 10px;"><label style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;"><input type="checkbox" checked> 平台弹窗</label><label style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;"><input type="checkbox" checked> 短信通知</label><label style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;"><input type="checkbox" checked> APP推送</label><label style="display: flex; align-items: center; gap: 10px;"><input type="checkbox"> 邮件通知</label></div></div>
+                        <button class="control-btn">保存设置</button>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-card-header"><span class="data-card-title">数据采集设置</span></div>
+                        <div class="form-group"><label class="form-label">采集频率</label><select class="form-select"><option value="1">每1分钟</option><option value="5" selected>每5分钟</option><option value="10">每10分钟</option><option value="30">每30分钟</option></select></div>
+                        <div class="form-group"><label class="form-label">数据保留时间</label><select class="form-select"><option value="30">30天</option><option value="90" selected>90天</option><option value="180">180天</option><option value="365">365天</option></select></div>
+                        <button class="control-btn">保存设置</button>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-card-header"><span class="data-card-title">系统信息</span></div>
+                        <div style="line-height: 2;"><div style="display: flex; justify-content: space-between;"><span style="color: #5a7a9a;">系统版本:</span><span>V1.0.0</span></div><div style="display: flex; justify-content: space-between;"><span style="color: #5a7a9a;">运行时间:</span><span>15天 8小时</span></div><div style="display: flex; justify-content: space-between;"><span style="color: #5a7a9a;">数据库大小:</span><span>2.5 GB</span></div><div style="display: flex; justify-content: space-between;"><span style="color: #5a7a9a;">最后更新:</span><span>2025-01-15</span></div></div>
+                        <button class="control-btn" style="margin-top: 15px;">检查更新</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="panel-section">
+                <div class="panel-title"><span>📡</span><span>实时监测</span></div>
+                <div class="data-card"><div class="data-card-header"><span class="data-card-title">pH值</span><span class="status-indicator status-normal"></span></div><div><span class="data-card-value" id="phValueSmall">7.2</span><span class="data-card-unit">标准: 6-9</span></div></div>
+                <div class="data-card"><div class="data-card-header"><span class="data-card-title">COD</span><span class="status-indicator status-warning"></span></div><div><span class="data-card-value" id="codValueSmall">185</span><span class="data-card-unit">mg/L</span></div></div>
+            </div>
+            <div class="panel-section">
+                <div class="panel-title"><span>⚠️</span><span>最新预警</span></div>
+                <div class="alert-list" style="max-height: 250px;">
+                    <div class="alert-item warning"><div class="alert-time">14:25:30</div><div class="alert-content">⚠️ COD浓度接近预警阈值</div></div>
+                    <div class="alert-item info"><div class="alert-time">14:20:15</div><div class="alert-content">ℹ️ 五七长渠水质数据更新</div></div>
+                    <div class="alert-item"><div class="alert-time">14:15:00</div><div class="alert-content">🔴 暴雨黄色预警</div></div>
+                </div>
+            </div>
+            <div class="panel-section">
+                <div class="panel-title"><span>⚡</span><span>快捷操作</span></div>
+                <button class="control-btn danger" onclick="startEmergencyResponse()">🚨 应急响应</button>
+                <button class="control-btn" onclick="switchPage('monitor')">📊 查看监测</button>
+                <button class="control-btn" onclick="switchPage('material')">📦 物资管理</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="alertModal">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title">⚠️ 预警详情</h2><button class="modal-close" onclick="closeModal('alertModal')">&times;</button></div>
+            <div class="modal-body">
+                <div class="data-card"><div class="data-card-title">预警等级</div><div style="margin-top: 10px;"><span class="tag tag-danger">一级预警</span></div></div>
+                <div class="data-card"><div class="data-card-title">预警内容</div><div style="margin-top: 10px;">企业A排放口COD浓度严重超标（650mg/L）</div></div>
+                <div class="data-card"><div class="data-card-title">发生位置</div><div style="margin-top: 10px;">企业A污水排放口</div></div>
+                <div class="data-card"><div class="data-card-title">发生时间</div><div style="margin-top: 10px;">2025-01-15 14:25:30</div></div>
+                <div class="data-card"><div class="data-card-title">处置建议</div><div style="margin-top: 10px; line-height: 1.6;">1. 立即关闭排放口闸阀<br>2. 启动应急池<br>3. 投加应急药剂<br>4. 通知相关人员</div></div>
+            </div>
+            <div class="modal-footer"><button class="control-btn danger" onclick="startEmergencyResponse()">启动应急响应</button><button class="control-btn" onclick="closeModal('alertModal')">关闭</button></div>
+        </div>
+    </div>
+
+    <div class="modal" id="emergencyModal">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title">🚨 应急响应启动</h2><button class="modal-close" onclick="closeModal('emergencyModal')">&times;</button></div>
+            <div class="modal-body">
+                <div class="data-card"><div class="data-card-title">事件类型</div><div style="margin-top: 10px;">水质污染事件</div></div>
+                <div class="data-card"><div class="data-card-title">事件等级</div><div style="margin-top: 10px; color: #ffa502; font-weight: bold;">二级（重大）</div></div>
+                <div class="data-card"><div class="data-card-title">事件位置</div><div style="margin-top: 10px;">企业A污水排放口</div></div>
+                <div class="data-card"><div class="data-card-title">处置流程</div><div style="margin-top: 10px; line-height: 1.6;">1. 立即关闭排放口闸阀<br>2. 启动应急池<br>3. 投加应急药剂<br>4. 通知相关人员</div></div>
+            </div>
+            <div class="modal-footer"><button class="control-btn danger" onclick="confirmEmergency()">确认启动</button><button class="control-btn" onclick="closeModal('emergencyModal')">取消</button></div>
+        </div>
+    </div>
+
+    <div class="modal" id="markerModal">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title" id="markerTitle">标记点详情</h2><button class="modal-close" onclick="closeModal('markerModal')">&times;</button></div>
+            <div class="modal-body">
+                <div class="data-card"><div class="data-card-title">名称</div><div style="margin-top: 10px;" id="markerName">-</div></div>
+                <div class="data-card"><div class="data-card-title">类型</div><div style="margin-top: 10px;" id="markerType">-</div></div>
+                <div class="data-card"><div class="data-card-title">状态</div><div style="margin-top: 10px;"><span class="tag tag-success">正常</span></div></div>
+            </div>
+            <div class="modal-footer"><button class="control-btn" onclick="closeModal('markerModal')">关闭</button></div>
+        </div>
+    </div>
+
+    <script>
+        var users = [
+            { username: 'admin', password: 'admin123', name: '管理员', role: 'admin', roleName: '系统管理员', permissions: ['overview', 'map', 'monitor', 'valve', 'alert', 'emergency', 'material', 'report', 'settings'] },
+            { username: 'operator', password: 'op123', name: '操作员', role: 'operator', roleName: '系统操作员', permissions: ['overview', 'map', 'monitor', 'valve', 'alert', 'emergency', 'material'] },
+            { username: 'viewer', password: 'view123', name: '查看员', role: 'viewer', roleName: '普通查看员', permissions: ['overview', 'map', 'monitor', 'alert'] }
+        ];
+        
+        var currentUser = null;
+        var menuPermissions = {
+            'overview': { name: '总览概览', icon: '📊' },
+            'map': { name: '一园一策一图', icon: '🗺️' },
+            'monitor': { name: '实时监测', icon: '📡' },
+            'valve': { name: '闸阀控制', icon: '🔧' },
+            'alert': { name: '智能预警', icon: '⚠️' },
+            'emergency': { name: '应急指挥', icon: '🚨' },
+            'material': { name: '物资管理', icon: '📦' },
+            'report': { name: '统计报表', icon: '📈' },
+            'settings': { name: '系统设置', icon: '⚙️' }
+        };
+        
+        function handleLogin(event) {
+            event.preventDefault();
+            var username = document.getElementById('loginUsername').value;
+            var password = document.getElementById('loginPassword').value;
+            
+            var user = users.find(u => u.username === username && u.password === password);
+            
+            if (user) {
+                currentUser = user;
+                sessionStorage.setItem('currentUser', JSON.stringify(user));
+                document.getElementById('loginContainer').classList.add('hidden');
+                document.getElementById('mainContainer').style.display = 'grid';
+                updateUserInfo();
+                applyPermissions();
+                document.getElementById('loginError').style.display = 'none';
+            } else {
+                document.getElementById('loginError').style.display = 'block';
+            }
+        }
+        
+        function handleLogout() {
+            currentUser = null;
+            sessionStorage.removeItem('currentUser');
+            document.getElementById('loginContainer').classList.remove('hidden');
+            document.getElementById('mainContainer').style.display = 'none';
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+        }
+        
+        function updateUserInfo() {
+            if (currentUser) {
+                document.getElementById('userAvatar').textContent = currentUser.name.substring(0, 2);
+                document.getElementById('userName').textContent = currentUser.name;
+                document.getElementById('userRole').textContent = currentUser.roleName;
+            }
+        }
+        
+        function applyPermissions() {
+            var navItems = document.querySelectorAll('.nav-item');
+            navItems.forEach(function(item) {
+                var page = item.getAttribute('data-page');
+                if (page && currentUser && currentUser.permissions.includes(page)) {
+                    item.classList.remove('disabled');
+                    item.style.pointerEvents = 'auto';
+                } else if (page) {
+                    item.classList.add('disabled');
+                    item.style.pointerEvents = 'none';
+                }
+            });
+        }
+        
+        function checkPermission(page) {
+            if (!currentUser) return false;
+            return currentUser.permissions.includes(page);
+        }
+        
+        function showPermissionDenied(pageName) {
+            var mainContent = document.querySelector('.main-content');
+            var activePage = mainContent.querySelector('.content-page.active');
+            if (activePage) {
+                activePage.classList.remove('active');
+            }
+            
+            var deniedPage = document.getElementById('page-denied');
+            if (!deniedPage) {
+                var deniedHtml = '<div class="content-page active" id="page-denied">' +
+                    '<div class="permission-denied">' +
+                    '<div class="permission-denied-icon">🔒</div>' +
+                    '<h3>权限不足</h3>' +
+                    '<p>您没有访问【' + pageName + '】模块的权限</p>' +
+                    '<p style="margin-top: 10px;">请联系系统管理员获取相应权限</p>' +
+                    '</div></div>';
+                mainContent.insertAdjacentHTML('beforeend', deniedHtml);
+            } else {
+                deniedPage.querySelector('p').textContent = '您没有访问【' + pageName + '】模块的权限';
+                deniedPage.classList.add('active');
+            }
+        }
+        
+        function switchPage(page) {
+            if (!checkPermission(page)) {
+                var pageName = menuPermissions[page] ? menuPermissions[page].name : page;
+                showPermissionDenied(pageName);
+                document.querySelectorAll('.nav-item').forEach(function(item) {
+                    item.classList.remove('active');
+                });
+                return;
+            }
+            
+            document.querySelectorAll('.nav-item').forEach(function(item) {
+                item.classList.remove('active');
+            });
+            document.querySelectorAll('.content-page').forEach(function(item) {
+                item.classList.remove('active');
+            });
+            event.target.closest('.nav-item').classList.add('active');
+            var pageElement = document.getElementById('page-' + page);
+            if (pageElement) {
+                pageElement.classList.add('active');
+            }
+        }
+        
+        function checkSession() {
+            var savedUser = sessionStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                document.getElementById('loginContainer').classList.add('hidden');
+                document.getElementById('mainContainer').style.display = 'grid';
+                updateUserInfo();
+                applyPermissions();
+            }
+        }
+        
+        window.onload = function() {
+            checkSession();
+        };
+        
+        function updateTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+            document.getElementById('currentTime').textContent = timeStr;
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        function updateData() {
+            const phValue = (7 + Math.random() * 0.5).toFixed(1);
+            const codValue = Math.floor(150 + Math.random() * 50);
+            const nh3Value = (10 + Math.random() * 5).toFixed(1);
+            const levelValue = (2.5 + Math.random() * 0.5).toFixed(1);
+            
+            if (document.getElementById('phValue')) document.getElementById('phValue').textContent = phValue;
+            if (document.getElementById('codValue')) document.getElementById('codValue').textContent = codValue;
+            if (document.getElementById('nh3Value')) document.getElementById('nh3Value').textContent = nh3Value;
+            if (document.getElementById('levelValue')) document.getElementById('levelValue').textContent = levelValue;
+            if (document.getElementById('phValueSmall')) document.getElementById('phValueSmall').textContent = phValue;
+            if (document.getElementById('codValueSmall')) document.getElementById('codValueSmall').textContent = codValue;
+        }
+        setInterval(updateData, 5000);
+
+        function controlValve(action, btn) {
+            const buttons = btn.parentElement.querySelectorAll('.valve-btn');
+            buttons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            alert(`闸阀控制: ${action === 'open' ? '开启' : '关闭'}操作已发送`);
+        }
+
+        function updateValveOpening(value) {
+            console.log('开度调节至:', value + '%');
+        }
+
+        function showAlertModal() { document.getElementById('alertModal').classList.add('active'); }
+        function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
+        
+        function showMarkerDetail(name, type, info1, info2) {
+            document.getElementById('markerTitle').textContent = '标记点详情';
+            document.getElementById('markerName').textContent = name;
+            document.getElementById('markerType').textContent = type;
+            var infoHtml = '<div style="margin-top: 10px;">';
+            if (info1) infoHtml += '<p style="color: #a0c4e8; margin: 5px 0;"><strong>信息1:</strong> ' + info1 + '</p>';
+            if (info2) infoHtml += '<p style="color: #a0c4e8; margin: 5px 0;"><strong>信息2:</strong> ' + info2 + '</p>';
+            infoHtml += '</div>';
+            var modalContent = document.querySelector('#markerModal .modal-content');
+            var existingInfo = modalContent.querySelector('.marker-extra-info');
+            if (existingInfo) existingInfo.remove();
+            var infoDiv = document.createElement('div');
+            infoDiv.className = 'marker-extra-info';
+            infoDiv.innerHTML = infoHtml;
+            modalContent.appendChild(infoDiv);
+            document.getElementById('markerModal').classList.add('active');
+        }
+
+        function startEmergencyResponse() {
+            document.getElementById('emergencyModal').classList.add('active');
+        }
+
+        function confirmEmergency() {
+            alert('应急响应已启动！相关人员将收到通知。');
+            closeModal('emergencyModal');
+        }
+
+        function showAlertDetail() {
+            document.getElementById('alertModal').classList.add('active');
+        }
+
+        function showEventDetail() {
+            alert('查看事件详情');
+        }
+
+        function showEmergencyPlan() {
+            alert('查看应急预案');
+        }
+
+        function showEmergencyResources() {
+            alert('应急资源调度');
+        }
+
+        function showAddMaterialModal() {
+            alert('添加物资');
+        }
+
+        function exportReport(type) {
+            alert(`导出${type === 'daily' ? '日' : type === 'weekly' ? '周' : type === 'monthly' ? '月' : '年'}报表`);
+        }
+
+        console.log('智慧化应急管理平台已启动');
+    </script>
+</body>
+</html>
